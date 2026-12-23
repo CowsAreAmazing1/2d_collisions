@@ -19,7 +19,7 @@ impl GpuState {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, msaa_samples: u32) -> Self {
         let object_capacity = 1000;
         let object_buffer =
-            Self::create_storage_buffer::<[f32; 4]>(device, object_capacity, Some("Ball Buffer"));
+            Self::create_storage_buffer::<[f32; 8]>(device, object_capacity, Some("Ball Buffer"));
 
         let circle_image = image::load_from_memory(include_bytes!("../../res/circle.png"))
             .expect("failed to decode res/circle.png")
@@ -228,14 +228,14 @@ impl GpuState {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        objects: &[[f32; 4]],
+        objects: &[[f32; 8]],
     ) {
         let required_capacity = objects.len().max(1);
 
         let new_capacity = grow_capacity(self.object_capacity, required_capacity);
 
         if new_capacity != self.object_capacity {
-            self.object_buffer = Self::create_storage_buffer::<[f32; 4]>(
+            self.object_buffer = Self::create_storage_buffer::<[f32; 8]>(
                 device,
                 new_capacity,
                 Some("Ball Buffer"),

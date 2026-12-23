@@ -3,7 +3,7 @@ use nannou::prelude::*;
 
 
 const DT: f32 = 0.01;
-const RADIUS: f32 = 5.0;
+const RADIUS: f32 = 3.0;
 
 fn main() {
     nannou::app(model)

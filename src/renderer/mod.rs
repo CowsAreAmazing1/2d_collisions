@@ -8,7 +8,7 @@ use crate::{renderer::gpu::GpuState, PhysicsSolver};
 
 pub struct Renderer {
     gpu_state: GpuState,
-    objects: Vec<[f32; 4]>,
+    objects: Vec<[f32; 8]>,
 }
 
 impl Renderer {
@@ -36,8 +36,16 @@ impl Renderer {
             let center_y = 2.0 * (obj.position.y - bottom) / height - 1.0;
             let radius_x = 2.0 * obj.radius / width;
             let radius_y = 2.0 * obj.radius / height;
-            self.objects
-                .push([center_x, center_y, radius_x, radius_y]);
+            self.objects.push([
+                center_x,
+                center_y,
+                radius_x,
+                radius_y,
+                obj.hue,
+                0.0,
+                0.0,
+                0.0,
+            ]);
         }
         self.gpu_state.upload_objects(device, queue, &self.objects);
     }

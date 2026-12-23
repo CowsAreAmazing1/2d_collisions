@@ -6,7 +6,7 @@ pub struct Ball {
     last_position: Vec2,
     pub acceleration: Vec2,
     pub radius: f32,
-    hue: f32,
+    pub hue: f32,
 }
 
 impl Ball {
