@@ -1,10 +1,9 @@
+use collisions::*;
 use nannou::prelude::*;
 
-use solver::*;
-mod solver;
 
 const DT: f32 = 0.01;
-const RADIUS: f32 = 5.0;
+const RADIUS: f32 = 3.0;
 
 fn main() {
     nannou::app(model)
@@ -15,7 +14,9 @@ fn main() {
 
 struct Model {
     solver: PhysicsSolver,
-    window: WindowId,
+    renderer: Renderer,
+
+    window_id: WindowId,
     prev_pos: Vec2,
     show_quadtree: bool,
     spawn_objects: bool,
@@ -26,7 +27,7 @@ struct Model {
 }
 
 fn model(app: &App) -> Model {
-    let window = app
+    let window_id = app
         .new_window()
         .title(app.exe_name().unwrap())
         .size(1600, 1000)
@@ -35,12 +36,19 @@ fn model(app: &App) -> Model {
         .resized(window_resized)
         .build()
         .unwrap();
+    let window = app.window(window_id).unwrap();
 
-    let ps = PhysicsSolver::new(app, 10.0, 8);
+    let device = window.device();
+    let queue = window.queue();
+
+    let solver = PhysicsSolver::new(app, 10.0, 8);
+    let renderer = Renderer::new(device, queue, window.msaa_samples());
 
     Model {
-        solver: ps,
-        window,
+        solver,
+        renderer,
+
+        window_id,
         prev_pos: Vec2::ZERO,
         show_quadtree: false,
         spawn_objects: false,
@@ -53,7 +61,7 @@ fn model(app: &App) -> Model {
 
 fn update(app: &App, model: &mut Model, update: Update) {
     let window_vel = app
-        .window(model.window)
+        .window(model.window_id)
         .unwrap()
         .outer_position_pixels()
         .unwrap_or_default();
@@ -125,6 +133,11 @@ fn update(app: &App, model: &mut Model, update: Update) {
         model.mouse_spawner = None;
     }
 
+    let window = app.window(model.window_id).unwrap();
+    model
+        .renderer
+        .update(window.device(), window.queue(), &model.solver);
+
     if app.elapsed_frames().is_multiple_of(10) {
         let avg = model.fpses.iter().sum::<f32>() / app.elapsed_frames() as f32;
         println!("{}", avg)
@@ -157,14 +170,12 @@ fn draw_quadtree(draw: &Draw, node: &QuadTreeNode) {
 fn view(app: &App, model: &Model, frame: Frame) {
     // println!("{}", 4.0f32.powi(QT_MAX_DEPTH as i32) * model.solver.quadtree.average_objects_per_node());
     let draw = app.draw();
-    draw.background().color(BLACK);
 
+    let window = app.window(model.window_id).unwrap();
+    model.renderer.draw(window.device(), window.queue(), &frame);
+    
     if model.show_quadtree {
         draw_quadtree(&draw, &model.solver.quadtree.root);
-    }
-
-    for obj in &model.solver.objects {
-        obj.draw(&draw);
     }
 
     draw.text(model.solver.objects.len().to_string().as_str())
