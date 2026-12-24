@@ -28,11 +28,6 @@ impl Ball {
         Hsv::from_components((self.hue, 1.0, 1.0))
     }
 
-    // fn set_position(&mut self, pos: Vec2) {
-    //     self.position      = pos;
-    //     self.last_position = pos;
-    // }
-
     pub fn update(&mut self, dt: &f32, world: Rect<f32>) {
         let pos_diff = self.position - self.last_position;
         let velocity_damping: f32 = 0.1;
@@ -60,39 +55,11 @@ impl Ball {
             self.last_position.y = self.position.y + pos_diff.y;
         }
 
-        // self.hue = (self.hue + 0.05) % 360.0;
-        // self.hue = pos_diff.length() * 30.0
     }
-
-    // fn stop(&mut self) {
-    //     self.last_position = self.position;
-    // }
-
-    // fn slow_down(&mut self, ratio: &f32) {
-    //     self.last_position = self.last_position + (self.position - self.last_position) * (ratio * 1.0);
-    // }
-
-    // fn get_speed(&self) -> f32 {
-    //     return (self.position - self.last_position).length();
-    // }
-
-    // fn get_velocity(&mut self) -> Vec2 {
-    //     return self.position - self.last_position;
-    // }
 
     pub fn add_velocity(&mut self, v: Vec2) {
         self.last_position -= v;
     }
-
-    // pub fn set_position_same_speed(&mut self, new_position: Vec2) {
-    //     let to_last = self.last_position - self.position;
-    //     self.position = new_position;
-    //     self.last_position = self.position + to_last;
-    // }
-
-    // fn move_ball(&mut self, v: Vec2) {
-    //     self.position += v;
-    // }
 
     pub fn draw(&self, draw: &Draw) {
         let cdraw = draw.xy(self.position);
@@ -117,6 +84,18 @@ fn circle_intersects_rect(center: Vec2, radius: f32, rect: &Rect) -> bool {
     (dx * dx + dy * dy) <= radius * radius
 }
 
+fn deduplicate_pairs(pairs: &mut Vec<(usize, usize)>) {
+    for (a, b) in pairs.iter_mut() {
+        if *a > *b {
+            std::mem::swap(a, b);
+        }
+    }
+
+    pairs.retain(|(a, b)| a != b);
+    pairs.sort_unstable();
+    pairs.dedup();
+}
+
 pub struct QuadTreeNode {
     pub bounds: Rect,
     objects: Vec<(usize, Vec2, f32)>, // (index, position, radius)
@@ -139,21 +118,6 @@ impl QuadTreeNode {
         let max = self.bounds.top_right();
         let mid = (min + max) / 2.0;
 
-        // // Order: [nw, ne, sw, se]
-        // let nw = Rect::from_corners(pt2(min.x, mid.y), pt2(mid.x, max.y));
-        // let ne = Rect::from_corners(pt2(mid.x, mid.y), pt2(max.x, max.y));
-        // let sw = Rect::from_corners(min, mid);
-        // let se = Rect::from_corners(pt2(mid.x, min.y), pt2(max.x, mid.y));
-
-        // self.children = Some([
-        //     Box::new(QuadTreeNode::new(nw, self.depth + 1)),
-        //     Box::new(QuadTreeNode::new(ne, self.depth + 1)),
-        //     Box::new(QuadTreeNode::new(sw, self.depth + 1)),
-        //     Box::new(QuadTreeNode::new(se, self.depth + 1)),
-        // ]);
-
-        // Order: [left, right]
-        // if self.depth.is_power_of_two() {
         if max.x - min.x > max.y - min.y {
             let left = Rect::from_corners(min, pt2(mid.x, max.y));
             let right = Rect::from_corners(pt2(mid.x, min.y), max);
@@ -223,11 +187,7 @@ impl QuadTreeNode {
                 let a = self.objects[i].0;
                 let b = self.objects[j].0;
 
-                if a < b {
-                    pairs.push((a, b));
-                } else {
-                    pairs.push((b, a));
-                }
+                pairs.push((a, b));
             }
         }
 
@@ -259,41 +219,43 @@ impl QuadTree {
     fn collect_pairs(&self, pairs: &mut Vec<(usize, usize)>) {
         pairs.clear();
         self.root.collect_pairs(pairs);
+        deduplicate_pairs(pairs);
     }
 
-    // pub fn average_objects_per_node(&self) -> f32 {
-    //     let (total_objects, total_nodes) = self.count_objects_and_nodes();
-    //     if total_nodes == 0 {
-    //         0.0
-    //     } else {
-    //         total_objects as f32 / total_nodes as f32
-    //     }
-    // }
+    pub fn average_objects_per_node(&self) -> f32 {
+        let (total_objects, total_nodes) = self.count_objects_and_nodes();
+        if total_nodes == 0 {
+            0.0
+        } else {
+            total_objects as f32 / total_nodes as f32
+        }
+    }
 
-    // fn count_objects_and_nodes(&self) -> (usize, usize) {
-    //     fn helper(node: &QuadTreeNode) -> (usize, usize) {
-    //         let mut total_objects = node.objects.len();
-    //         let mut total_nodes = 0;
+    fn count_objects_and_nodes(&self) -> (usize, usize) {
+        fn helper(node: &QuadTreeNode) -> (usize, usize) {
+            let mut total_objects = node.objects.len();
+            let mut total_nodes = 0;
 
-    //         if let Some(children) = &node.children {
-    //             for child in children.iter() {
-    //                 let (child_objects, child_nodes) = helper(child);
-    //                 total_objects += child_objects;
-    //                 total_nodes += child_nodes;
-    //             }
-    //         } else {
-    //             total_nodes += 1;
-    //         }
+            if let Some(children) = &node.children {
+                for child in children.iter() {
+                    let (child_objects, child_nodes) = helper(child);
+                    total_objects += child_objects;
+                    total_nodes += child_nodes;
+                }
+            } else {
+                total_nodes += 1;
+            }
 
-    //         (total_objects, total_nodes)
-    //     }
+            (total_objects, total_nodes)
+        }
 
-    //     helper(&self.root)
-    // }
+        helper(&self.root)
+    }
 }
 
-pub const QT_MAX_DEPTH: usize = 15;
-pub const QT_MAX_OBJECTS: usize = 1;
+
+pub const QT_MAX_DEPTH: usize = 10;
+pub const QT_MAX_OBJECTS: usize = 8;
 
 pub struct PhysicsSolver {
     pub objects: Vec<Ball>,

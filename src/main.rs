@@ -3,7 +3,7 @@ use nannou::prelude::*;
 
 
 const DT: f32 = 0.01;
-const RADIUS: f32 = 3.0;
+const RADIUS: f32 = 10.0;
 
 fn main() {
     nannou::app(model)
@@ -74,15 +74,11 @@ fn update(app: &App, model: &mut Model, update: Update) {
 
     if model.spawn_objects {
         // & update.since_last < Duration::from_millis(17) {
-        let s = 6.0;
-        let pos = vec2(
-            model.solver.world.w() / s * 0.5,
-            (s - 1.0) * model.solver.world.h() / s * 0.5,
-        ); // model.solver.world.top_left();
+        let pos = model.solver.world.top_left();
 
         let osc = update.since_start.as_millis() as f32;
 
-        let angle = 0.1 * (osc * 0.0005).sin();
+        let angle = 0.1;
         let dir = vec2(angle.cos(), angle.sin()).normalize();
         let margin = 0.5 * RADIUS;
         let a_parallel = model.solver.gravity.dot(dir);
