@@ -1,5 +1,6 @@
 use nannou::color::Hsv;
 use nannou::prelude::*;
+use rayon::prelude::*;
 
 pub struct Ball {
     pub position: Vec2,
@@ -92,7 +93,7 @@ fn deduplicate_pairs(pairs: &mut Vec<(usize, usize)>) {
     }
 
     pairs.retain(|(a, b)| a != b);
-    pairs.sort_unstable();
+    pairs.par_sort_unstable();
     pairs.dedup();
 }
 
@@ -181,7 +182,7 @@ impl QuadTreeNode {
         }
     }
 
-    fn collect_pairs(&self, pairs: &mut Vec<(usize, usize)>) {
+    fn collect_node_pairs(&self, pairs: &mut Vec<(usize, usize)>) {
         for i in 0..self.objects.len() {
             for j in (i + 1)..self.objects.len() {
                 let a = self.objects[i].0;
@@ -190,10 +191,22 @@ impl QuadTreeNode {
                 pairs.push((a, b));
             }
         }
+    }
 
-        if let Some(children) = &self.children {
-            children.iter().for_each(|child| child.collect_pairs(pairs));
-        }
+    fn collect_pairs_parallel(&self, pairs: &mut Vec<(usize, usize)>) {
+        self.collect_node_pairs(pairs);
+        let Some(children) = &self.children else {
+            return;
+        };
+
+        let mut left_pairs = Vec::new();
+        let mut right_pairs = Vec::new();
+        rayon::join(
+            || children[0].collect_pairs_parallel(&mut left_pairs),
+            || children[1].collect_pairs_parallel(&mut right_pairs),
+        );
+        pairs.append(&mut left_pairs);
+        pairs.append(&mut right_pairs);
     }
 }
 
@@ -218,7 +231,7 @@ impl QuadTree {
 
     fn collect_pairs(&self, pairs: &mut Vec<(usize, usize)>) {
         pairs.clear();
-        self.root.collect_pairs(pairs);
+        self.root.collect_pairs_parallel(pairs);
         deduplicate_pairs(pairs);
     }
 
@@ -332,7 +345,9 @@ impl PhysicsSolver {
             self.quadtree.insert(i, obj.position, obj.radius);
         }
 
-        self.quadtree.collect_pairs(&mut self.pairs);
+        self.quadtree.collect_pairs(
+            &mut self.pairs,
+        );
         self.solve_collsions();
         self.update_other(dt, window_vel);
     }
@@ -372,14 +387,16 @@ impl PhysicsSolver {
     }
 
     fn update_other(&mut self, dt: &f32, window_vel: Vec2) {
-        // other updates for the full simulation
         let gravity = self.gravity;
-
-        for obj in &mut self.objects.iter_mut() { 
+        let dt = *dt;
+        let world = self.world;
+        let update_object = |obj: &mut Ball| {
             obj.add_velocity(window_vel);
-            obj.acceleration -= gravity / *dt;
-            obj.update(dt, self.world);
-        }
+            obj.acceleration -= gravity / dt;
+            obj.update(&dt, world);
+        };
+
+        self.objects.par_iter_mut().for_each(update_object);
     }
 
     pub fn refresh_quadtree(&mut self) {
