@@ -3,7 +3,8 @@ use nannou::prelude::*;
 
 
 const DT: f32 = 0.01;
-const RADIUS: f32 = 10.0;
+const RADIUS: f32 = 8.0;
+const FPS_HISTORY_SIZE: usize = 100;
 
 fn main() {
     nannou::app(model)
@@ -135,10 +136,13 @@ fn update(app: &App, model: &mut Model, update: Update) {
         .update(window.device(), window.queue(), &model.solver);
 
     if app.elapsed_frames().is_multiple_of(10) {
-        let avg = model.fpses.iter().sum::<f32>() / app.elapsed_frames() as f32;
+        let avg = model.fpses.iter().sum::<f32>() / FPS_HISTORY_SIZE as f32;
         println!("{}", avg)
     }
     model.fpses.push(app.fps());
+    if model.fpses.len() > FPS_HISTORY_SIZE {
+        model.fpses.drain(..model.fpses.len() - FPS_HISTORY_SIZE);
+    }
 
 }
 
